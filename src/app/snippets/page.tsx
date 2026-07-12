@@ -1,9 +1,10 @@
 import React from 'react'
-
+import SnippetTemplate from './snippetComponents/SnippetTemplate'
 const Snippets = () => {
   return (
     <div>
-      this is snippet page
+      
+    <SnippetTemplate/>  
     </div>
   )
 }

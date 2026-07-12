@@ -1,9 +1,9 @@
 import React from 'react'
-
+import FavoriteSnippets from './favoriteComponents/FavoriteSnippets'
 const Favorite = () => {
   return (
     <div>
-      this is favorite
+     <FavoriteSnippets/>
     </div>
   )
 }

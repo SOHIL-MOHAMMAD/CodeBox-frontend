@@ -115,22 +115,7 @@ const Navbar = () => {
       </div>
 
       <div className='flex flex-col border-[#CFDBD5]/50 py-3 text-[#CFDBD5] font-extrabold tracking-wide gap-5 px-4 border-t-2'>
-        <Link href='/help' className='flex items-center gap-5 px-2 hover:text-white transition-colors overflow-hidden'>
-          <div className="min-w-[24px] flex justify-center"><Info size={24}/></div>
-          <AnimatePresence>
-            {isExpanded && (
-              <motion.span
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                className="whitespace-nowrap"
-              >
-                Help
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </Link>
-
+       
         <Link href='/settings' className='flex items-center gap-5 px-2 hover:text-white transition-colors overflow-hidden'>
           <div className="min-w-[24px] flex justify-center"><Settings size={24}/></div>
           <AnimatePresence>

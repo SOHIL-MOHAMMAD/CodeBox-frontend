@@ -1,9 +1,9 @@
 import React from 'react'
-
+import DeletedSnippets from './trashComponents/DeletedSnippets'
 const Trash = () => {
   return (
     <div>
-      this is trash
+      <DeletedSnippets/>
     </div>
   )
 }

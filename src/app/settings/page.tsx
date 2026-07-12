@@ -1,9 +1,9 @@
 import React from 'react'
-
+import SettingTemplate from './settingsComponents/SettingTemplate'
 const Settings = () => {
   return (
     <div>
-      this is setting page
+      <SettingTemplate/>
     </div>
   )
 }

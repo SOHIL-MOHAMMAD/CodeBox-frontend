@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion'; // Using framer-motion consistently
 import { RefreshCcw, Trash2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
 
@@ -19,14 +19,24 @@ const DeletedSnippets = () => {
   const [trashedSnippets, setTrashedSnippets] = useState<Snippet[]>([]);
   const [loading, setLoading] = useState(true);
 
-
-  
   useEffect(() => {
     const fetchTrashedSnippets = async () => {
       try {
-        // FIX 1: Seedha relative path use kiya, aur 'true' ko small kar diya
-        const response = await axios.get('/api/snippets/?is_trash=true');
-        setTrashedSnippets(response.data);
+        // FIX 1: Added withCredentials: true
+        const response = await axios.get('/api/snippets/?is_trash=true', {
+          withCredentials: true 
+        });
+        
+        // Defensive check to ensure data is an array
+        const fetchedData = response.data;
+        if (Array.isArray(fetchedData)) {
+            setTrashedSnippets(fetchedData);
+        } else if (fetchedData.results && Array.isArray(fetchedData.results)){
+            setTrashedSnippets(fetchedData.results);
+        } else {
+            setTrashedSnippets([]);
+        }
+
       } catch (error) {
         console.error("Error fetching trashed snippets:", error);
       } finally {
@@ -37,16 +47,23 @@ const DeletedSnippets = () => {
   }, []);
   
   const handleRestore = async (id: number) => {
+    // Optimistic Update
+    const previousSnippets = [...trashedSnippets];
+    setTrashedSnippets((prev) => prev.filter(snippet => snippet.id !== id));
+
     try {
-      // FIX 2: Relative path + 'is_trashed' ko theek karke 'is_trash' kiya
+      // FIX 2: Added withCredentials: true
       await axios.patch(`/api/snippets/${id}/`, {
         is_trash: false 
+      }, {
+        withCredentials: true
       });
       
-      setTrashedSnippets((prev) => prev.filter(snippet => snippet.id !== id));
     } catch (error) {
       console.error("Error restoring snippet:", error);
       alert("Failed to restore snippet.");
+      // Rollback on failure
+      setTrashedSnippets(previousSnippets);
     }
   };
 
@@ -54,14 +71,21 @@ const DeletedSnippets = () => {
     const confirmDelete = window.confirm("Are you completely sure? This action cannot be undone.");
     if (!confirmDelete) return;
 
+    // Optimistic Update
+    const previousSnippets = [...trashedSnippets];
+    setTrashedSnippets((prev) => prev.filter(snippet => snippet.id !== id));
+
     try {
-      // FIX 3: Yahan se bhi backend URL hata kar relative path kar diya
-      await axios.delete(`/api/snippets/${id}/`);
+      // FIX 3: Added withCredentials: true
+      await axios.delete(`/api/snippets/${id}/`, {
+         withCredentials: true
+      });
       
-      setTrashedSnippets((prev) => prev.filter(snippet => snippet.id !== id));
     } catch (error) {
       console.error("Error deleting snippet permanently:", error);
       alert("Failed to delete snippet permanently.");
+       // Rollback on failure
+       setTrashedSnippets(previousSnippets);
     }
   };
 
@@ -100,7 +124,10 @@ const DeletedSnippets = () => {
       </div>
 
       {loading ? (
-        <div className="text-gray-500 dark:text-gray-400 py-10 flex justify-center">Loading trash...</div>
+         <div className="flex gap-2 justify-center py-10 items-center text-gray-500">
+           <div className="w-6 h-6 rounded-full border-2 border-gray-500 border-t-transparent animate-spin"></div>
+           <p>Loading trash...</p>
+         </div>
       ) : trashedSnippets.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-500">
           <AlertCircle size={48} className="mb-4 opacity-50" />
@@ -115,7 +142,7 @@ const DeletedSnippets = () => {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-                layout
+                layout // Smooth transition when siblings are removed
                 className="bg-white dark:bg-[#242423] border border-[#CFDBD5] dark:border-gray-700 flex flex-col p-5 rounded-2xl shadow-sm relative group overflow-hidden"
               >
                 {/* Header (Title & Badge) */}

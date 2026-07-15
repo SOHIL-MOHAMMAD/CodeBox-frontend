@@ -62,10 +62,14 @@ const AddSnippets: React.FC<AddSnippetsProps> = ({ onSnippetAdded }) => {
       const res = await fetch('/api/snippets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        credentials: 'include' // <--- YEH LINE ADD KI HAI (Most Important!)
       });
 
-      if (!res.ok) throw new Error("Failed to save snippet");
+      if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || "Failed to save snippet");
+      }
       
       setFormData({ title: '', description: '', language: 'javascript', code: '' });
       setTags([]);
@@ -75,7 +79,7 @@ const AddSnippets: React.FC<AddSnippetsProps> = ({ onSnippetAdded }) => {
       
     } catch (error) {
       console.error("Error saving snippet:", error);
-      alert("Failed to save snippet");
+      alert("Failed to save snippet. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -133,7 +137,6 @@ const AddSnippets: React.FC<AddSnippetsProps> = ({ onSnippetAdded }) => {
                   className="w-full px-4 py-3 bg-gray-800/50 border border-gray-700 rounded-lg text-gray-100 focus:ring-2 focus:ring-[#CFDBD5] outline-none h-24"
                 />
 
-                {/* LANGUAGE SELECTION FIXED */}
                 <select 
                   name="language" 
                   value={formData.language} 

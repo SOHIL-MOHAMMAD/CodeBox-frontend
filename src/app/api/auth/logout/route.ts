@@ -1,3 +1,4 @@
+// src/app/api/auth/logout/route.ts
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
@@ -8,8 +9,8 @@ export async function POST() {
     try {
         const cookieStore = await cookies();
         
-        // Fix: Use correct cookie names matching the login route
-        const refreshToken = cookieStore.get('refresh')?.value;
+        // 1. EXACT COOKIE NAMES USE KAREIN: 'refresh_token' aur 'access'
+        const refreshToken = cookieStore.get('refresh_token')?.value; 
         const accessToken = cookieStore.get('access')?.value;
 
         if (refreshToken && accessToken) {
@@ -20,16 +21,17 @@ export async function POST() {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${accessToken}`
                     },
-                    body: JSON.stringify({ refresh: refreshToken }),
+                    // Django SimpleJWT body me 'refresh' key expect karta hai, toh ye sahi hai
+                    body: JSON.stringify({ refresh: refreshToken }), 
                 });
             } catch (backendError) {
                 console.error("Backend logout failed, but clearing local cookies.", backendError);
             }
         }
 
-        // Destroy the cookies
+        // 2. YAHAN BHI EXACT NAAM DELETE KAREIN
         cookieStore.delete('access');
-        cookieStore.delete('refresh');
+        cookieStore.delete('refresh_token');
 
         return NextResponse.json({ message: 'Logged out successfully' }, { status: 200 });
         

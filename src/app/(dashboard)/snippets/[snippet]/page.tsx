@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
-
 import CopyButton from '@/app/component/CopyButton';
 
+// 1. IMPORT COOKIES (Server side token ke liye)
+import { cookies } from 'next/headers'; 
 
 interface PageProps {
   params: Promise<{
@@ -15,12 +16,21 @@ interface PageProps {
 
 async function getSingleSnippet(id: string) {
   try {
+    // 2. COOKIE SE TOKEN NIKALO
+    const cookieStore = await cookies();
+    const token = cookieStore.get('access')?.value;
+
     const res = await fetch(`${process.env.BACKEND_URL}/api/snippets/${id}/`, {
-      cache: 'no-store'
+      cache: 'no-store',
+      // 3. HEADERS MEIN TOKEN PASS KARO
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
     });
 
     if (!res.ok) {
-      throw new Error('Snippet not found');
+      throw new Error(`Snippet not found or Unauthorized (Status: ${res.status})`);
     }
 
     return await res.json();
@@ -32,15 +42,12 @@ async function getSingleSnippet(id: string) {
 
 export default async function SnippetDetail({ params }: PageProps) {
   
-  // 2. FIX: params ko await karein pehle
   const resolvedParams = await params;
-  
-  // 3. Ab resolvedParams se snippet ID nikalein
   const snippetData = await getSingleSnippet(resolvedParams.snippet);
 
   if (!snippetData) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen text-gray-700">
+      <div className="flex flex-col items-center justify-center min-h-screen text-gray-700 dark:text-gray-300">
         <h1 className="text-2xl font-bold mb-4">Snippet not found!</h1>
         <Link href="/snippets" className="text-blue-500 hover:underline">
           Go back to all snippets
@@ -51,7 +58,6 @@ export default async function SnippetDetail({ params }: PageProps) {
 
   return (
     <div className="max-w-5xl mx-auto p-8 min-h-screen">
-  
       <Link 
         href="/snippets" 
         className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-300 transition-colors mb-8"

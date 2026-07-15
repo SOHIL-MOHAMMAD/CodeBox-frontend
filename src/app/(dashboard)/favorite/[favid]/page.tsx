@@ -4,6 +4,10 @@ import { ArrowLeft } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import Link from 'next/link';
+
+// 1. IMPORT COOKIES (Server-side token access ke liye zaroori hai)
+import { cookies } from 'next/headers';
+
 interface PageProps {
   params: Promise<{
     favid: string; 
@@ -12,12 +16,21 @@ interface PageProps {
 
 async function getSingleSnippet(id: string) {
   try {
+    // 2. COOKIE SE TOKEN NIKALO
+    const cookieStore = await cookies();
+    const token = cookieStore.get('access')?.value;
+
     const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000'}/api/snippets/${id}/`, {
-      cache: 'no-store'
+      cache: 'no-store',
+      // 3. HEADERS MEIN TOKEN PASS KARO
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
     });
 
     if (!res.ok) {
-      throw new Error('Snippet not found');
+      throw new Error(`Snippet not found or Unauthorized (Status: ${res.status})`);
     }
 
     return await res.json();
@@ -27,12 +40,10 @@ async function getSingleSnippet(id: string) {
   }
 }
 
-
 export default async function FavoriteSnippet({params} : PageProps){
 
   const resolvedParams = await params;
   
-  // 3. Ab resolvedParams se snippet ID nikalein
   const snippetData = await getSingleSnippet(resolvedParams.favid);
 
   if (!snippetData) {
@@ -57,25 +68,25 @@ export default async function FavoriteSnippet({params} : PageProps){
         <span>Back to Favorites</span>
       </Link>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-8 shadow-sm mb-6">
+      <div className="bg-white dark:bg-[#1E1E24] border border-gray-200 dark:border-gray-800 rounded-2xl p-8 shadow-sm mb-6">
         <div className="flex justify-between items-start mb-4">
-          <h1 className="text-3xl font-bold text-gray-900">{snippetData.title}</h1>
-          <span className="bg-gray-900 text-white px-3 py-1 rounded-md text-sm font-semibold uppercase tracking-wider">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{snippetData.title}</h1>
+          <span className="bg-gray-900 dark:bg-gray-700 text-white px-3 py-1 rounded-md text-sm font-semibold uppercase tracking-wider">
             {snippetData.language}
           </span>
         </div>
 
-        <p className="text-gray-600 text-lg mb-6 leading-relaxed">
+        <p className="text-gray-600 dark:text-gray-300 text-lg mb-6 leading-relaxed">
           {snippetData.description}
         </p>
 
         {/* Tags Section */}
         {snippetData.tags_details && snippetData.tags_details.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100">
+          <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100 dark:border-gray-800">
             {snippetData.tags_details.map((tag: { id: number, name: string }) => (
               <span 
                 key={tag.id} 
-                className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-mono"
+                className="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-sm font-mono"
               >
                 #{tag.name}
               </span>
@@ -113,5 +124,4 @@ export default async function FavoriteSnippet({params} : PageProps){
 
     </div>
   );
-
 }

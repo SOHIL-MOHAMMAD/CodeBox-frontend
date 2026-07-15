@@ -24,20 +24,22 @@ export default function SnippetActions({ id, isFavorite }: SnippetActionsProps) 
     handleActionClick(e);
     if (loading) return;
 
-    // 1. Optimistic Update
+    // 1. Optimistic Update (UI turant change hoga)
     const previousState = optimisticFavorite;
     setOptimisticFavorite(!previousState);
 
     try {
       setLoading(true);
-      const res = await fetch(`/api/snippets/${id}`, {
+      // FIX 1 & 2: Trailing slash '/' lagaya aur credentials add kiye
+      const res = await fetch(`/api/snippets/${id}/`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_favorite: !previousState })
+        body: JSON.stringify({ is_favorite: !previousState }),
+        credentials: 'include' // <--- MOST IMPORTANT
       });
 
       if (!res.ok) throw new Error("Update failed");
-      router.refresh(); // Data sync rakhne ke liye
+      router.refresh(); // Background me Next.js data sync kar lega
     } catch (error) {
       console.error("Error updating favorite:", error);
       setOptimisticFavorite(previousState); // Error par rollback
@@ -52,27 +54,31 @@ export default function SnippetActions({ id, isFavorite }: SnippetActionsProps) 
 
     if (!window.confirm("Move to trash?")) return;
 
+    // 1. Optimistic UI update (Turant hide kar do)
     const previousState = isDeleted;
     setIsDeleted(true);
 
     try {
       setLoading(true);
-      const res = await fetch(`/api/snippets/${id}`, {
+      // FIX 1 & 2: Trailing slash '/' lagaya aur credentials add kiye
+      const res = await fetch(`/api/snippets/${id}/`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_trash: true })
+        body: JSON.stringify({ is_trash: true }),
+        credentials: 'include' // <--- MOST IMPORTANT
       });
 
       if (!res.ok) throw new Error("Trash failed");
       router.refresh();
     } catch (error) {
       console.error("Error moving to trash:", error);
-      setIsDeleted(previousState);
+      setIsDeleted(previousState); // Error aane par wapas dikha do
     } finally {
       setLoading(false);
     }
   };
 
+  // Agar user ne delete kar diya (optimistic UI), toh component screen se hat jayega
   if (isDeleted) return null;
 
   return (
@@ -82,8 +88,8 @@ export default function SnippetActions({ id, isFavorite }: SnippetActionsProps) 
         disabled={loading}
         className={`transition-all duration-200 p-1.5 rounded-full ${
           optimisticFavorite 
-            ? 'text-pink-500 bg-pink-500/10' 
-            : 'text-gray-400 hover:text-pink-500 hover:bg-gray-800'
+            ? 'text-yellow-500 bg-yellow-500/10' // 'pink' ko 'yellow' kiya for classic Star feel (aap chaho toh wapas pink kar lena)
+            : 'text-gray-400 hover:text-yellow-500 hover:bg-gray-800'
         }`}
         aria-label="Favorite"
       >

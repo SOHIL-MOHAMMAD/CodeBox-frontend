@@ -1,4 +1,3 @@
-// 1. Snippet ka type define karein taaki frontend par aage mapping aasan ho
 export interface TagDetail {
   id: number;
   name: string;
@@ -10,49 +9,56 @@ export interface Snippet {
   description: string;
   language: string;
   code: string;
-  tags_details: TagDetail[]; // Backend se tags_details array aayega
+  tags_details: TagDetail[];
   is_favorite: boolean;
   is_trash: boolean;
   created_at: string;
   updated_at: string;
 }
 
-// 2. searchParams prop add kiya taaki filtering aur sorting kaam kare
+// 1. Paginated response structure define karo
+export interface PaginatedResponse {
+  results: Snippet[];
+  count: number;
+}
+
+// 2. Union Type: Response ya array hoga ya paginated object
+export type ApiResponse = Snippet[] | PaginatedResponse;
+
 export default async function FetchSnippet(
   searchParams?: { [key: string]: string | string[] | undefined }
-): Promise<Snippet[]> {
+): Promise<ApiResponse> {
   try {
-    // 3. Query string build karne ka safe aur clean tareeka
     const query = new URLSearchParams();
-    
     if (searchParams) {
       Object.entries(searchParams).forEach(([key, value]) => {
-        // Agar value exist karti hai (undefined ya empty nahi hai), toh query me add karein
-        if (value) {
-          query.append(key, String(value));
-        }
+        if (value) query.append(key, String(value));
       });
     }
 
     const queryString = query.toString();
-    const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
-    
-    // Agar query string hai, toh '?' ke saath add karein, varna sirf base URL rakhein
-    const fetchUrl = `${baseUrl}/api/snippets/${queryString ? `?${queryString}` : ''}`;
+    const fetchUrl = `/api/snippets${queryString ? `?${queryString}` : ''}`;
 
     const res = await fetch(fetchUrl, {
-      cache: 'no-store' // Hamesha latest database entries fetch karega
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+      },
+      credentials : 'include',
+      cache: 'no-store'
     });
 
     if (!res.ok) {
       throw new Error(`Failed to fetch snippets. Status: ${res.status}`);
     }
 
-    const data: Snippet[] = await res.json();
+    // 3. Cast the response
+    const data: ApiResponse = await res.json();
     return data;
 
   } catch (error) {
-    console.error("Error fetching snippets:", error);
-    return []; 
+    console.error("API Fetch Failed:", error);
+    // Error aane par empty array return karo taaki UI crash na ho
+    return [];
   }
 }

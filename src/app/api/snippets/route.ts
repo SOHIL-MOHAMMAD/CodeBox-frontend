@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
 // 1. URL ko TOP par define karo taaki dono (GET aur POST) isko use kar sakein
-const DJANGO_API_URL = (process.env.BACKEND_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export async function GET(request: NextRequest) {
     const cookieStore = await cookies();

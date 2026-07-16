@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const DJANGO_API_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000/account';
+// Base API URL ko clean rakho (domain tak)
+const DJANGO_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export async function PUT(request: Request) {
     try {
         const cookieStore = await cookies();
-        // Fix 1: Correct cookie name 'access'
         const accessToken = cookieStore.get('access')?.value;
 
         if (!accessToken) {
@@ -15,7 +15,10 @@ export async function PUT(request: Request) {
 
         const body = await request.json();
 
-        const res = await fetch(`${DJANGO_API_URL}/change-password/`, {
+        // Django endpoint ko explicit rakho
+        const targetUrl = `${DJANGO_BASE_URL}/account/change-password/`;
+
+        const res = await fetch(targetUrl, {
             method: 'PUT',
             headers: { 
                 'Content-Type': 'application/json',
@@ -24,18 +27,18 @@ export async function PUT(request: Request) {
             body: JSON.stringify(body),
         });
 
-        // Safe HTML-crash parsing
+        // HTML-crash parsing safely
         const textData = await res.text();
         let data;
         try {
             data = JSON.parse(textData);
         } catch {
-            console.error("Backend error: Django returned HTML during password change");
-            return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 500 });
+            console.error("Backend Error: Django returned non-JSON response");
+            return NextResponse.json({ error: 'Server communication error' }, { status: 502 });
         }
         
         if (!res.ok) {
-            // Fix 2: Return actual validation errors (e.g., password too short, old password wrong)
+            // Django ke validation errors (e.g., {"old_password": ["Wrong password."]}) wapas frontend ko bhej do
             return NextResponse.json(data, { status: res.status });
         }
         

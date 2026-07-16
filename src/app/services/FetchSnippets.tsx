@@ -11,18 +11,17 @@ export interface Snippet {
   code: string;
   tags_details: TagDetail[];
   is_favorite: boolean;
-  is_trash: boolean;
+  is_trashed: boolean;
   created_at: string;
   updated_at: string;
 }
 
-// 1. Paginated response structure define karo
 export interface PaginatedResponse {
   results: Snippet[];
   count: number;
 }
 
-// 2. Union Type: Response ya array hoga ya paginated object
+// Union Type
 export type ApiResponse = Snippet[] | PaginatedResponse;
 
 export default async function FetchSnippet(
@@ -44,21 +43,21 @@ export default async function FetchSnippet(
       headers: { 
         'Content-Type': 'application/json',
       },
-      credentials : 'include',
+      // Important: Next.js proxy route ke liye credentials zaroori hain
+      credentials: 'include', 
       cache: 'no-store'
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to fetch snippets. Status: ${res.status}`);
+      // Error hone par null return karo, taaki UI handle kar sake
+      return { results: [], count: 0 };
     }
 
-    // 3. Cast the response
-    const data: ApiResponse = await res.json();
-    return data;
+    return await res.json();
 
   } catch (error) {
     console.error("API Fetch Failed:", error);
-    // Error aane par empty array return karo taaki UI crash na ho
-    return [];
+    // Crash hone se bachane ke liye safe empty object return karo
+    return { results: [], count: 0 };
   }
 }

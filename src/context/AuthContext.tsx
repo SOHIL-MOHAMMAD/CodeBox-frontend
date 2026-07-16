@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 
 export interface User {
     id: number;
@@ -24,6 +24,7 @@ interface AuthContextType {
     user: User | null;
     isAuthenticated: boolean;
     isLoading: boolean;
+    error: string | null;
     login: (username: string, password: string) => Promise<void>;
     register: (userData: RegisterData) => Promise<void>;
     logout: () => Promise<void>;
@@ -31,27 +32,21 @@ interface AuthContextType {
     updatePassword: (passwords: PasswordUpdateData) => Promise<void>;
     deleteAccount: () => Promise<void>;
 }
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const router = useRouter();
-    const pathname = usePathname();
 
+    // 1. Auth check runs only on mount
     useEffect(() => {
-        const isAuthPage = pathname === '/login' || pathname === '/register';
-        
         const checkAuth = async () => {
-            // Agar Login/Register page par ho, toh refresh check mat karo
-            if (isAuthPage) {
-                setIsLoading(false);
-                return;
-            }
-
             try {
                 const res = await fetch('/api/auth/refresh', { 
-                    method: 'POST',
+                    method: 'POST', 
                     credentials: 'include' 
                 });
                 
@@ -61,22 +56,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                     if (storedId && storedUsername) {
                         setUser({ id: parseInt(storedId), username: storedUsername });
                     }
-                } else {
-                    // Token expired/invalid, force logout
-                    setUser(null);
-                    router.push('/login');
                 }
-            } catch (error) {
-                setUser(null);
+            } catch (err) {
+                console.error("Auth check failed", err);
             } finally {
                 setIsLoading(false);
             }
         };
 
         checkAuth();
-    }, [pathname, router]);
+    }, []);
 
     const login = async (username: string, password: string) => {
+        setError(null);
         const res = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -85,7 +77,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Login Failed');
+        if (!res.ok) {
+            setError(data.error || 'Login Failed');
+            throw new Error(data.error || 'Login Failed');
+        }
 
         setUser(data.user);
         localStorage.setItem('user_id', data.user.id.toString());
@@ -94,6 +89,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const register = async (userData: RegisterData) => {
+        setError(null);
         const res = await fetch('/api/auth/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -102,7 +98,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Registration failed');
+        if (!res.ok) {
+            setError(data.error || 'Registration failed');
+            throw new Error(data.error || 'Registration failed');
+        }
         router.push('/login');
     };
 
@@ -115,13 +114,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const updateUsername = async (newUsername: string) => {
+        setError(null);
         const res = await fetch('/api/auth/update-username', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: newUsername }),
             credentials: 'include'
         });
-        if (!res.ok) throw new Error('Failed to update username');
+        if (!res.ok) {
+            const data = await res.json();
+            setError(data.error || 'Failed to update username');
+            throw new Error('Failed to update username');
+        }
         
         if (user) {
             setUser({ ...user, username: newUsername });
@@ -130,13 +134,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const updatePassword = async (passwords: PasswordUpdateData) => {
+        setError(null);
         const res = await fetch('/api/auth/change-password', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(passwords),
             credentials: 'include'
         });
-        if (!res.ok) throw new Error('Failed to update password');
+        if (!res.ok) {
+            const data = await res.json();
+            setError(data.error || 'Failed to update password');
+            throw new Error('Failed to update password');
+        }
     };
 
     const deleteAccount = async () => {
@@ -154,7 +163,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return (
         <AuthContext.Provider value={{ 
-            user, isAuthenticated: !!user, isLoading, login, register, logout, 
+            user, isAuthenticated: !!user, isLoading, error, login, register, logout, 
             updateUsername, updatePassword, deleteAccount
         }}>
             {!isLoading && children}

@@ -2,34 +2,34 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-// Environment variable for dynamic URL
-const DJANGO_API_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000/account';
+// URL ko clean rakhne ke liye common practice
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export async function POST() {
     try {
         const cookieStore = await cookies();
         
-        // 1. EXACT COOKIE NAMES USE KAREIN: 'refresh_token' aur 'access'
         const refreshToken = cookieStore.get('refresh_token')?.value; 
         const accessToken = cookieStore.get('access')?.value;
 
+        // Backend mein Token Blacklist karne ki koshish (Security best practice)
         if (refreshToken && accessToken) {
             try {
-                await fetch(`${DJANGO_API_URL}/logout/`, {
+                await fetch(`${DJANGO_API_URL}/account/logout/`, {
                     method: 'POST',
                     headers: { 
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${accessToken}`
                     },
-                    // Django SimpleJWT body me 'refresh' key expect karta hai, toh ye sahi hai
                     body: JSON.stringify({ refresh: refreshToken }), 
                 });
             } catch (backendError) {
-                console.error("Backend logout failed, but clearing local cookies.", backendError);
+                // Agar backend unreachable hai, toh bhi hum local logout toh kar hi rahe hain
+                console.error("Backend logout failed, clearing local cookies anyway.", backendError);
             }
         }
 
-        // 2. YAHAN BHI EXACT NAAM DELETE KAREIN
+        // Local Cookies delete karna
         cookieStore.delete('access');
         cookieStore.delete('refresh_token');
 
@@ -37,6 +37,6 @@ export async function POST() {
         
     } catch (error) {
         console.error("Logout Error:", error);
-        return NextResponse.json({ error: 'Internal Server Error during logout' }, { status: 500 });
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

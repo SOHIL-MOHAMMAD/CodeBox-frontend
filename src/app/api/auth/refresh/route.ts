@@ -1,7 +1,17 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const REFRESH_URL = 'http://127.0.0.1:8000/account/token/refresh/';
+// 1. URL ko clean kar liya taaki double slash ka issue na ho
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const REFRESH_URL = `${DJANGO_API_URL}/account/token/refresh/`;
+
+// 2. Cookie settings ko dynamic banaya
+const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production', // Production pe HTTPS chahiye
+    sameSite: 'lax' as const, 
+    path: '/',
+};
 
 export async function POST() {
     try {
@@ -23,28 +33,17 @@ export async function POST() {
         if (!djangoRes.ok) {
             console.error("DEBUG: Django Refresh Failed:", textData);
             cookieStore.delete('access');
-            cookieStore.delete('refresh_token'); // Session khatam karo
+            cookieStore.delete('refresh_token');
             return NextResponse.json({ error: 'Session expired' }, { status: 401 });
         }
 
         const data = JSON.parse(textData);
 
-        // 1. Access token set karo
-        cookieStore.set('access', data.access, {
-            httpOnly: true,
-            secure: false, 
-            sameSite: 'lax',
-            path: '/',
-        });
+        // 3. Updated cookie settings use ki
+        cookieStore.set('access', data.access, cookieOptions);
 
-        // 2. IMPORTANT: Agar Django naya refresh token de raha hai, toh usey save karo!
         if (data.refresh) {
-            cookieStore.set('refresh_token', data.refresh, {
-                httpOnly: true,
-                secure: false,
-                sameSite: 'lax',
-                path: '/',
-            });
+            cookieStore.set('refresh_token', data.refresh, cookieOptions);
         }
 
         return NextResponse.json({ message: 'Refreshed' }, { status: 200 });

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const DJANGO_API_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000/account';
+// Base API URL ko clean rakho (domain tak)
+const DJANGO_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export async function PUT(request: Request) {
     try {
         const cookieStore = await cookies();
-        // Fix 1: Use the correct cookie name 'access'
         const accessToken = cookieStore.get('access')?.value;
 
         if (!accessToken) {
@@ -15,7 +15,10 @@ export async function PUT(request: Request) {
 
         const body = await request.json();
 
-        const res = await fetch(`${DJANGO_API_URL}/update-username/`, {
+        // Django endpoint ko explicit rakho (yahan /account/ add kar diya)
+        const targetUrl = `${DJANGO_BASE_URL}/account/update-username/`;
+
+        const res = await fetch(targetUrl, {
             method: 'PUT',
             headers: { 
                 'Content-Type': 'application/json',
@@ -29,17 +32,17 @@ export async function PUT(request: Request) {
         let data;
         try {
             data = JSON.parse(textData);
-        } catch  {
-            console.error("Backend error: Django returned HTML during username update");
-            return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 500 });
+        } catch {
+            console.error("Backend Error: Django returned non-JSON response");
+            return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 502 });
         }
-
+        
         if (!res.ok) {
-            // Fix 3: Forward Django's actual validation error to the frontend
+            // Django ke validation errors (e.g., username already exists) wapas frontend ko bhej do
             return NextResponse.json(data, { status: res.status });
         }
         
-        return NextResponse.json({ message: 'Username updated successfully', user: data }, { status: 200 });
+        return NextResponse.json({ success: true, message: 'Username updated successfully', user: data }, { status: 200 });
 
     } catch (error) {
         console.error("Update Username Proxy Error:", error);

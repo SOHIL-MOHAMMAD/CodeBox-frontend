@@ -1,12 +1,13 @@
-import CopyButton from '@/app/component/CopyButton'
-import React from 'react'
+import CopyButton from '@/app/component/CopyButton';
+import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import Link from 'next/link';
-
-// 1. IMPORT COOKIES (Server-side token access ke liye zaroori hai)
 import { cookies } from 'next/headers';
+
+// Consistent URL logic
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 interface PageProps {
   params: Promise<{
@@ -16,13 +17,11 @@ interface PageProps {
 
 async function getSingleSnippet(id: string) {
   try {
-    // 2. COOKIE SE TOKEN NIKALO
     const cookieStore = await cookies();
     const token = cookieStore.get('access')?.value;
 
-    const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000'}/api/snippets/${id}/`, {
+    const res = await fetch(`${DJANGO_API_URL}/api/snippets/${id}/`, {
       cache: 'no-store',
-      // 3. HEADERS MEIN TOKEN PASS KARO
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
@@ -30,7 +29,7 @@ async function getSingleSnippet(id: string) {
     });
 
     if (!res.ok) {
-      throw new Error(`Snippet not found or Unauthorized (Status: ${res.status})`);
+      throw new Error(`Snippet not found (Status: ${res.status})`);
     }
 
     return await res.json();
@@ -40,11 +39,9 @@ async function getSingleSnippet(id: string) {
   }
 }
 
-export default async function FavoriteSnippet({params} : PageProps){
-
-  const resolvedParams = await params;
-  
-  const snippetData = await getSingleSnippet(resolvedParams.favid);
+export default async function FavoriteSnippet({ params }: PageProps) {
+  const { favid } = await params;
+  const snippetData = await getSingleSnippet(favid);
 
   if (!snippetData) {
     return (
@@ -59,7 +56,6 @@ export default async function FavoriteSnippet({params} : PageProps){
 
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 min-h-screen w-full">
-  
       <Link 
         href="/favorite" 
         className="inline-flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors mb-6 sm:mb-8"
@@ -70,8 +66,6 @@ export default async function FavoriteSnippet({params} : PageProps){
 
       {/* Snippet Info Card */}
       <div className="bg-white dark:bg-[#1E1E24] border border-gray-200 dark:border-gray-800 rounded-2xl p-5 sm:p-8 shadow-sm mb-6">
-        
-        {/* Header: Stacks on mobile, side-by-side on larger screens */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 break-words w-full sm:w-auto">
             {snippetData.title}
@@ -103,7 +97,6 @@ export default async function FavoriteSnippet({params} : PageProps){
       {/* Code Display Section */}
       <div className="rounded-2xl overflow-hidden shadow-lg border border-gray-300 dark:border-gray-800 w-full">
         <div className="bg-gray-100 dark:bg-[#1e1e1e] flex items-center justify-between px-3 sm:px-4 py-3 border-b border-gray-300 dark:border-gray-700">
-          
           <div className="flex items-center gap-3 sm:gap-4">
             <div className="flex gap-1.5 sm:gap-2">
               <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500"></div>
@@ -114,14 +107,12 @@ export default async function FavoriteSnippet({params} : PageProps){
               {snippetData.language} snippet
             </div>
           </div>
-          
           <CopyButton code={snippetData.code} />
-          
         </div>
 
         <div className="w-full text-sm sm:text-base overflow-x-auto">
           <SyntaxHighlighter 
-            language={snippetData.language.toLowerCase()} 
+            language={snippetData.language?.toLowerCase() || 'text'} 
             style={vscDarkPlus}
             customStyle={{ 
               margin: 0, 
@@ -135,7 +126,6 @@ export default async function FavoriteSnippet({params} : PageProps){
           </SyntaxHighlighter>
         </div>
       </div>
-
     </div>
   );
 }

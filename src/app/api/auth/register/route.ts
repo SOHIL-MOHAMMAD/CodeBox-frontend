@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 
-const DJANGO_API_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
+// URL ko clean kar liya taaki double slash ka issue na ho
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
         
-        console.log("DEBUG: Register API called, sending to:", `${DJANGO_API_URL}/account/register/`);
+        console.log("DEBUG: Registering user to:", `${DJANGO_API_URL}/account/register/`);
 
         const djangoRes = await fetch(`${DJANGO_API_URL}/account/register/`, {
             method: 'POST',
@@ -14,10 +15,10 @@ export async function POST(request: Request) {
             body: JSON.stringify(body),
         });
 
-        const textResponse = await djangoRes.text(); // Pehle text mein lo
+        const textResponse = await djangoRes.text();
         
         if (!djangoRes.ok) {
-            console.error("DEBUG: Django Register Error Response:", textResponse);
+            console.error("DEBUG: Django Register Error:", textResponse);
             return NextResponse.json(
                 { error: textResponse }, 
                 { status: djangoRes.status }

@@ -1,16 +1,12 @@
-// src/app/api/snippets/[id]/route.ts
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const DJANGO_API_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+// Consistent variable name: NEXT_PUBLIC_API_URL
+const DJANGO_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
-// 1. PATCH Method - Favorite aur Trash status update karne ke liye
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
-        // Next.js 15 requires awaiting params
-        const resolvedParams = await params;
-        const id = resolvedParams.id;
-
+        const { id } = await params;
         const cookieStore = await cookies();
         const accessToken = cookieStore.get('access')?.value;
 
@@ -20,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
         const body = await request.json();
 
-        // THE FIX: Django hamesha end mein trailing slash '/' expect karta hai PATCH requests ke liye!
+        // Trailing slash '/' is CRITICAL for Django
         const targetUrl = `${DJANGO_API_URL}/api/snippets/${id}/`;
         
         const djangoRes = await fetch(targetUrl, {
@@ -34,7 +30,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
         if (!djangoRes.ok) {
             const errorText = await djangoRes.text();
-            console.error(`DEBUG: Django PATCH Error for ID ${id}:`, errorText);
+            console.error(`DEBUG: Django PATCH Error [${id}]:`, errorText);
             return NextResponse.json({ error: 'Failed to update' }, { status: djangoRes.status });
         }
 
@@ -47,12 +43,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 }
 
-// 2. DELETE Method - Trash se permanently delete karne ke liye
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
-        const resolvedParams = await params;
-        const id = resolvedParams.id;
-
+        const { id } = await params;
         const cookieStore = await cookies();
         const accessToken = cookieStore.get('access')?.value;
 
@@ -69,12 +62,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
             },
         });
 
+        // 204 No Content success check
         if (!djangoRes.ok) {
-            console.error(`DEBUG: Django DELETE Error for ID ${id}`);
+            console.error(`DEBUG: Django DELETE Error [${id}]`);
             return NextResponse.json({ error: 'Failed to delete' }, { status: djangoRes.status });
         }
 
-        // DELETE (204 No Content) doesn't return JSON, so we return a success flag
         return NextResponse.json({ success: true }, { status: 200 });
 
     } catch (error) {
